@@ -67,6 +67,9 @@ export function snapToStep(v, step, up = false) {
   return gridValue(up ? Math.ceil(q - 1e-9) : Math.floor(q + 1e-9), step);
 }
 
+/** Far more stops than any axis draws; a run that gets here is not converging. */
+const MAX_TICKS = 100;
+
 /**
  * Tick stops on a 1 / 2 / 5 × 10ⁿ ramp, the spacing that reads as "round numbers"
  * at any magnitude. `count` is a target, not a promise: the stops are aligned to
@@ -89,7 +92,12 @@ export function niceTicks(lo, hi, count = 4, step = niceStep(lo, hi, count)) {
   // keep their magnitude here; label formatting is stepDecimals()'s job.
   const out = [];
   const first = Math.ceil(lo / step - 1e-9);
-  for (let i = first; i * step <= hi + step * 1e-9; i++) out.push(gridValue(i, step));
+  for (let i = first; i * step <= hi + step * 1e-9; i++) {
+    // Past 2^53 an index can't be incremented (i + 1 === i), so a range narrow for its
+    // magnitude would never reach `hi`. No axis wants this many stops: use the ends.
+    if (out.length >= MAX_TICKS) return [lo, hi];
+    out.push(gridValue(i, step));
+  }
   return out.length >= 2 ? out : [lo, hi];
 }
 
@@ -126,6 +134,9 @@ export function fmtTicks(ticks, places = 2) {
   const maxAbs = Math.max(...ticks.map(Math.abs));
   const dp = stepDecimals(step);
   if (dp <= 4 && maxAbs < 1e6) return ticks.map((t) => fmtDecimals(t, dp));
-  const digits = Math.max(0, Math.floor(Math.log10(maxAbs)) - Math.floor(Math.log10(step)));
+  // Two ticks can be the same number at the limit of precision, which makes step 0 and the
+  // digits infinite. 17 significant digits is all a double has, and toExponential() throws
+  // past 100.
+  const digits = clamp(Math.floor(Math.log10(maxAbs)) - Math.floor(Math.log10(step)), 0, 16);
   return ticks.map((t) => (t === 0 ? '0' : t.toExponential(digits)));
 }

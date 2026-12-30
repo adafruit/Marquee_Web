@@ -202,3 +202,15 @@ test('the inspector escapes every node value it puts in an attribute', () => {
   const raw = src.match(/value="\$\{(?!escapeAttr\(|Math\.round\()n\.\w+\([^\n]*/g) || [];
   assert.deepEqual(raw, []);
 });
+
+// ---------- extreme chart values ----------------------------------------------
+
+test('a chart with huge, close-together values builds instead of looping or throwing', () => {
+  const chart = (attrs) => createElement(Konva, { etype: 'linechart', x: 0, y: 0, w: 60, h: 60, ...attrs }, display);
+  const series = (a, b) => ({ feeds: [{ key: 'a' }],
+    series: { a: [{ t: '2026-01-01T00:00:00Z', v: a }, { t: '2026-01-01T01:00:00Z', v: b }] } });
+  for (const [lo, hi] of [[1e16, 1e16 + 4], [1e17, 1e17 + 16], [-1e17 - 16, -1e17], [1e300, 1e300 * (1 + 4e-16)]]) {
+    assert.ok(chart({ yMin: lo, yMax: hi }).getChildren().length, `bounds ${lo}`);
+    assert.ok(chart(series(lo, hi)).getChildren().length, `readings ${lo}`);
+  }
+});
