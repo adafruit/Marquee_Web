@@ -26,6 +26,7 @@ import { MARQUEE_FEEDS, createGroupFeed } from './provision.js';
 import { publishToIO } from '../canvas/render.js';
 import { readFeedLast } from './feeds.js';
 import { withoutSamples } from '../lib/samples.js';
+import { validateCanvasDoc } from '../lib/canvasimport.js';
 import { val, toast, fmtBytes } from '../core/util.js';
 
 /** Idle time after the last edit before the scene goes up. Long enough that a drag,
@@ -198,12 +199,9 @@ export async function readCanvasState() {
   if (!feed || !val('ioUser') || !val('ioKey')) return null;
   const d = await readFeedLast(feed);
   if (!d) return null;
-  let doc = null;
-  try {
-    doc = JSON.parse(d.value);
-  } catch {
-    return null;
-  }
-  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.elements)) return null;
+  // The same check an imported file gets: a feed can be written by something other than
+  // this editor. `json` stays the raw datum, which is what callers compare against.
+  const { ok, doc } = validateCanvasDoc(d.value);
+  if (!ok) return null;
   return { doc, json: d.value, at: Number.isFinite(d.createdAt) ? d.createdAt : null };
 }

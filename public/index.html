@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- The Adafruit IO key and Wi-Fi password are in localStorage, so this limits what an
+     injected script could run and where it could send them. A new service the page talks to
+     has to be added to connect-src. Inline styles are allowed because the markup uses them. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://io.adafruit.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Adafruit IO — Marquee</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
