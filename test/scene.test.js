@@ -166,3 +166,39 @@ test('buildScene: images come from the host, by element index', () => {
   assert.deepEqual(kinds({}), ['label']);   // undecoded images are left out
   assert.deepEqual(kinds({ 2: { width: 10, height: 10 } }), ['label', 'image']);
 });
+
+// ---------- untrusted documents -----------------------------------------------
+
+const MARKUP = '2"><img src=x onerror="alert(1)">';
+
+for (const [etype, keys] of Object.entries({
+  label: ['fontSize', 'padding'],
+  datetime: ['fontSize', 'padding'],
+  linechart: ['w', 'h', 'decimals', 'axisFontSize'],
+  gauge: ['w', 'ringWidth', 'decimals'],
+  indicator: ['w'],
+  battery: ['w'],
+})) {
+  test(`${etype}: markup in a numeric attr loads as the default`, () => {
+    for (const key of keys) {
+      const node = createElement(Konva, { etype, x: 0, y: 0, [key]: MARKUP }, display);
+      const plain = createElement(Konva, { etype, x: 0, y: 0 }, display);
+      assert.equal(node.getAttr(key), plain.getAttr(key), key);
+      assert.ok(!JSON.stringify(serializeElement(node)).includes('<img'), key);
+    }
+  });
+}
+
+test('numeric strings in a saved document still load as numbers', () => {
+  const g = createElement(Konva, { etype: 'gauge', x: 0, y: 0, w: '80', decimals: '0' }, display);
+  assert.equal(g.getAttr('w'), 80);
+  assert.equal(g.getAttr('decimals'), 0);
+});
+
+// The inspector needs a page to run, so this reads its source: a node's own values must
+// be escaped on their way into a value="" attribute, whatever the factories let through.
+test('the inspector escapes every node value it puts in an attribute', () => {
+  const src = readFileSync(new URL('../public/js/canvas/selection.js', import.meta.url), 'utf8');
+  const raw = src.match(/value="\$\{(?!escapeAttr\(|Math\.round\()n\.\w+\([^\n]*/g) || [];
+  assert.deepEqual(raw, []);
+});

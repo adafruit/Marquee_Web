@@ -147,7 +147,7 @@ function bindFeedRow(bind, n, prefix) {
 function textStyleRowsHTML(n) {
   return `
     <div class="prop-row">
-      <span class="label">Size</span><input type="number" id="pSize" value="${n.fontSize()}" min="4" max="512">
+      <span class="label">Size</span><input type="number" id="pSize" value="${escapeAttr(n.fontSize())}" min="4" max="512">
       <select id="pFont" style="flex:1">${FONTS.map(({ family, label }) =>
         `<option value="${family}"${n.fontFamily() === family ? ' selected' : ''}>${label}</option>`).join('')}
       </select>
@@ -163,7 +163,7 @@ function textStyleRowsHTML(n) {
     </div>
     <span class="label">Background</span>${swatchHTML(n.getAttr('background') || '', 'background', undefined, { none: true })}
     <div class="prop-row">
-      <span class="label">Padding</span><input type="number" id="pPad" value="${n.padding()}" min="0" max="${TEXT_PAD_MAX}">
+      <span class="label">Padding</span><input type="number" id="pPad" value="${escapeAttr(n.padding())}" min="0" max="${TEXT_PAD_MAX}">
     </div>`;
 }
 
@@ -271,7 +271,7 @@ export function refreshProps() {
     const bound = isFeedLinked(n);
     html += `
     <div class="prop-row">
-      <span class="label">Size</span><input type="number" id="pIndSize" value="${n.getAttr('w')}" min="6" max="512">
+      <span class="label">Size</span><input type="number" id="pIndSize" value="${escapeAttr(n.getAttr('w'))}" min="6" max="512">
     </div>`
       + feedRowHTML(n, 'Ind', indicatorValueText(n))
       + `
@@ -291,7 +291,7 @@ export function refreshProps() {
     const conds = n.getAttr('conds') || [];
     html += `
     <div class="prop-row">
-      <span class="label">Size</span><input type="number" id="pBatSize" value="${n.getAttr('w')}" min="${MIN_WIDGET_W.battery}" max="512">
+      <span class="label">Size</span><input type="number" id="pBatSize" value="${escapeAttr(n.getAttr('w'))}" min="${MIN_WIDGET_W.battery}" max="512">
     </div>`
       + feedRowHTML(n, 'Bat', batteryValueText(n))
       + `
@@ -319,9 +319,9 @@ export function refreshProps() {
     html += `
     <div class="prop-grid">
       <label class="field"><span class="label">Size</span>
-        <input type="number" id="pW" value="${n.getAttr('w')}" min="40"></label>
+        <input type="number" id="pW" value="${escapeAttr(n.getAttr('w'))}" min="40"></label>
       <label class="field"><span class="label">Gauge width</span>
-        <input type="number" id="pGaRing" value="${n.getAttr('ringWidth')}" min="1" max="256"></label>
+        <input type="number" id="pGaRing" value="${escapeAttr(n.getAttr('ringWidth'))}" min="1" max="256"></label>
     </div>
     <label class="field"><span class="label">Block title</span>
       <input type="text" id="pTitle" value="${escapeAttr(String(n.getAttr('title') || ''))}" placeholder="optional"></label>`
@@ -343,7 +343,7 @@ export function refreshProps() {
     </div>
     <div class="prop-row">
       <span class="label">Decimals</span>
-      <input type="number" id="pGaDec" value="${n.getAttr('decimals') ?? 2}" min="0" max="10">
+      <input type="number" id="pGaDec" value="${escapeAttr(n.getAttr('decimals') ?? 2)}" min="0" max="10">
     </div>
     <label class="check-row"><input type="checkbox" id="pGaShowIcon"${
       n.getAttr('showIcon') ? ' checked' : ''}> Show icon with the value</label>`
@@ -362,9 +362,9 @@ export function refreshProps() {
     html += `
     <div class="prop-grid">
       <label class="field"><span class="label">Width</span>
-        <input type="number" id="pW" value="${n.getAttr('w')}" min="40"></label>
+        <input type="number" id="pW" value="${escapeAttr(n.getAttr('w'))}" min="40"></label>
       <label class="field"><span class="label">Height</span>
-        <input type="number" id="pH" value="${n.getAttr('h')}" min="30"></label>
+        <input type="number" id="pH" value="${escapeAttr(n.getAttr('h'))}" min="30"></label>
     </div>
     <label class="field"><span class="label">Block title</span>
       <input type="text" id="pTitle" value="${escapeAttr(String(n.getAttr('title') || ''))}" placeholder="optional"></label>
@@ -403,7 +403,7 @@ export function refreshProps() {
       </div>
       <div class="prop-row">
         <span class="label">Chart text</span>
-        <input type="number" id="pChFontSize" aria-label="Chart text size" value="${n.getAttr('axisFontSize') ?? 7}" min="${CHART_FONT_MIN}" max="${CHART_FONT_MAX}">
+        <input type="number" id="pChFontSize" aria-label="Chart text size" value="${escapeAttr(n.getAttr('axisFontSize') ?? 7)}" min="${CHART_FONT_MIN}" max="${CHART_FONT_MAX}">
         <select id="pChFont" aria-label="Chart font family" style="flex:1">${FONTS.map(({ family, label }) =>
           `<option value="${family}"${n.getAttr('axisFontFamily') === family ? ' selected' : ''}>${label}</option>`).join('')}</select>
       </div>
@@ -428,7 +428,7 @@ export function refreshProps() {
       <summary>Data &amp; drawing</summary>
       <div class="prop-row">
         <span class="label">Decimals</span>
-        <input type="number" id="pChDec" value="${n.getAttr('decimals') ?? 4}" min="0" max="10">
+        <input type="number" id="pChDec" value="${escapeAttr(n.getAttr('decimals') ?? 4)}" min="0" max="10">
       </div>
       <label class="check-row"><input type="checkbox" id="pChRaw"${
         n.getAttr('rawOnly') ? ' checked' : ''}> Raw data only</label>
@@ -453,7 +453,7 @@ export function refreshProps() {
     html += `
     <div class="prop-grid">
       <label class="field"><span class="label">Width</span>
-        <input type="number" id="pW" value="${n.getAttr('w')}" min="40"></label>
+        <input type="number" id="pW" value="${escapeAttr(n.getAttr('w'))}" min="40"></label>
     </div>
     <label class="field"><span class="label">Title</span>
       <input type="text" id="pTitle" value="${escapeAttr(String(n.getAttr('title') || ''))}"></label>`;

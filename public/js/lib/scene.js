@@ -790,11 +790,15 @@ export function rebuildWidget(Konva, n) {
 // deserializer (createGauge's `value` -> `gaugeValue` migration lives here for that
 // reason). `nodeProps` are the host's defaults (position, id, draggable), which the
 // element's own attrs override.
+//
+// A document can come from someone else (an imported file, a feed), so the numeric
+// attrs go through toNum(): anything that is not a number loads as the default.
 
 export function createLabel(Konva, attrs = {}, display, nodeProps = {}) {
   const node = new Konva.Text(Object.assign({
     text: 'Label', fontSize: 20, fontFamily: FONT_MONO, fill: inkOf(display),
   }, nodeProps, attrs));
+  node.fontSize(toNum(node.fontSize()) ?? 20);
   node.fontFamily(normalizeFontFamily(node.fontFamily()));
   node.setAttr('etype', 'label');
   // The feed binding is set through attrs rather than the Konva.Text constructor
@@ -850,8 +854,8 @@ export function createLineChart(Konva, attrs = {}, display, nodeProps = {}) {
   const g = widgetGroup(Konva, attrs, nodeProps);
   const ink = inkOf(display);
   g.setAttr('etype', 'linechart');
-  g.setAttr('w', attrs.w ?? 120);
-  g.setAttr('h', attrs.h ?? 60);
+  g.setAttr('w', toNum(attrs.w) ?? 120);
+  g.setAttr('h', toNum(attrs.h) ?? 60);
   g.setAttr('ink', attrs.ink ?? ink);
   g.setAttr('title', attrs.title ?? '');
   // Bound feeds and their fetched history. Copied rather than aliased so a saved
@@ -871,12 +875,12 @@ export function createLineChart(Konva, attrs = {}, display, nodeProps = {}) {
   g.setAttr('yMin', attrs.yMin ?? '');
   g.setAttr('yMax', attrs.yMax ?? '');
   g.setAttr('yScale', attrs.yScale ?? 'linear');
-  g.setAttr('decimals', attrs.decimals ?? 4);
+  g.setAttr('decimals', toNum(attrs.decimals) ?? 4);
   g.setAttr('rawOnly', attrs.rawOnly ?? false);
   g.setAttr('stepped', attrs.stepped ?? false);
   g.setAttr('gridLines', attrs.gridLines ?? false);
   g.setAttr('keyLegend', attrs.keyLegend ?? false);
-  g.setAttr('axisFontSize', attrs.axisFontSize ?? AXIS_FONT_DEFAULT);
+  g.setAttr('axisFontSize', toNum(attrs.axisFontSize) ?? AXIS_FONT_DEFAULT);
   g.setAttr('axisFontFamily', normalizeFontFamily(attrs.axisFontFamily));
   // The zone the time axis reads in: the host's, passed on the display at render time.
   // Not a design attr, so serializeElement never saves it; undefined in the editor, which
@@ -892,16 +896,16 @@ export function createGauge(Konva, attrs = {}, display, nodeProps = {}) {
   const g = widgetGroup(Konva, attrs, nodeProps);
   const ink = attrs.ink ?? inkOf(display);
   g.setAttr('etype', 'gauge');
-  g.setAttr('w', attrs.w ?? 90);
+  g.setAttr('w', toNum(attrs.w) ?? 90);
   g.setAttr('ink', ink);
   g.setAttr('title', attrs.title ?? '');
   g.setAttr('min', attrs.min ?? 0);
   g.setAttr('max', attrs.max ?? 100);
-  g.setAttr('ringWidth', attrs.ringWidth ?? 12);
+  g.setAttr('ringWidth', toNum(attrs.ringWidth) ?? 12);
   g.setAttr('gaugeLabel', attrs.gaugeLabel ?? 'Value');
   g.setAttr('lowWarn', attrs.lowWarn ?? '');
   g.setAttr('highWarn', attrs.highWarn ?? '');
-  g.setAttr('decimals', attrs.decimals ?? 2);
+  g.setAttr('decimals', toNum(attrs.decimals) ?? 2);
   g.setAttr('showIcon', attrs.showIcon ?? false);
   g.setAttr('icon', attrs.icon ?? DEFAULT_GAUGE_ICON);
   // Both alarm colours default to plain ink, which exists in EVERY palette — see
@@ -921,7 +925,7 @@ export function createGauge(Konva, attrs = {}, display, nodeProps = {}) {
 export function createIndicator(Konva, attrs = {}, display, nodeProps = {}) {
   const g = widgetGroup(Konva, attrs, nodeProps);
   g.setAttr('etype', 'indicator');
-  g.setAttr('w', attrs.w ?? 16);
+  g.setAttr('w', toNum(attrs.w) ?? 16);
   // Defaults use the darkest ink and the display background, both of which exist
   // in EVERY palette (the background is snapped to it). Positional shortcuts don't:
   // [1] is a dark grey on gray4, and the last entry is paper on gray4 (an invisible
@@ -943,7 +947,7 @@ export function createBattery(Konva, attrs = {}, display, nodeProps = {}) {
   const g = widgetGroup(Konva, attrs, nodeProps);
   const ink = attrs.ink ?? inkOf(display);
   g.setAttr('etype', 'battery');
-  g.setAttr('w', attrs.w ?? 48);
+  g.setAttr('w', toNum(attrs.w) ?? 48);
   // Every default resolves to the darkest ink, which exists in EVERY palette —
   // positional shortcuts don't (see createIndicator). Both the seeded condition and
   // the fallback are visible the moment the widget is dropped.
