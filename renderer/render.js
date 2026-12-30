@@ -87,12 +87,13 @@ export function atTime(doc, { now = Date.now(), timeZone = 'UTC' } = {}) {
  * ONLY data URLs. skia-canvas's loadImage() would fetch an http(s) URL or read a file path,
  * and this document was written by a user: a src of `http://169.254.169.254/...` must never
  * become a request from inside the host's network. The editor only ever stores data URLs, so
- * anything else is left out, like an image that will not decode.
+ * anything else is left out, like an image that will not decode. Case-sensitive because
+ * loadImage() is: it takes `DATA:image/...` for a file path.
  */
 async function decodeImages(doc) {
   const images = {};
   await Promise.all((doc.elements || []).map(async (el, i) => {
-    if (el.etype !== 'image' || typeof el.src !== 'string' || !/^data:image\//i.test(el.src)) return;
+    if (el.etype !== 'image' || typeof el.src !== 'string' || !el.src.startsWith('data:image/')) return;
     try {
       const img = await loadImage(el.src);
       if (img.width * img.height <= MAX_IMAGE_PIXELS) images[i] = img;

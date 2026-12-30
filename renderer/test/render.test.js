@@ -8,7 +8,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FontLibrary } from 'skia-canvas';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Canvas, FontLibrary } from 'skia-canvas';
 
 import { render, atTime, plan, MAX_SIDE } from '../render.js';
 import { handler } from '../lambda.js';
@@ -138,6 +141,21 @@ test('hostile input: only data: images, and only panels the editor could make', 
   const blank = await render({ doc: scene([]), display });
   for (const src of ['http://169.254.169.254/latest/meta-data', 'file:///etc/passwd', '/etc/passwd']) {
     assert.equal((await render({ doc: image(src), display })).sha, blank.sha, src);
+  }
+  // skia-canvas reads `DATA:image/...` as a file path, so a real file there must stay unread.
+  const dir = mkdtempSync(join(tmpdir(), 'marquee-'));
+  const cwd = process.cwd();
+  try {
+    mkdirSync(join(dir, 'DATA:image'));
+    const black = new Canvas(2, 2);
+    black.gpu = false;
+    black.getContext('2d').fillRect(0, 0, 2, 2);
+    writeFileSync(join(dir, 'secret.png'), await black.toBuffer('png'));
+    process.chdir(dir);
+    assert.equal((await render({ doc: image('DATA:image/../secret.png'), display })).sha, blank.sha);
+  } finally {
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true });
   }
   await assert.rejects(render({ doc: scene([]), display: { ...display, width: MAX_SIDE + 1 } }), /pixels a side/);
   await assert.rejects(render({ doc: scene([]), display: { ...display, height: 4.5 } }), /pixels a side/);
