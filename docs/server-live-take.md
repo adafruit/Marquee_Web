@@ -4,7 +4,8 @@ How a display stays current with its bound feeds while nobody has the editor ope
 
 - **Status:** the Marquee Web half is built and ships switched off — the browser keeps
   running the live take until `IO_RUNS_LIVE_TAKE` is flipped (see "Backwards
-  compatibility"). The IO half is proposed; nothing in io-rails exists yet.
+  compatibility"). The IO half is built in io-rails (`Marquee::LiveTake`,
+  `Marquee::LiveTakeWorker`) behind the `marquee_live_take` beta flag.
 - **Scope:** a stop-gap until Marquee is fully integrated into Adafruit IO / Learn. The
   editor stays a static site on GitHub Pages; only the *live take* moves to a server.
 
@@ -37,7 +38,7 @@ One IO group per display, exactly as today. The design adds no storage.
 | `{group}.canvas-state` | editor | editor, Sidekiq | the scene (`canvas.json`), history off, ≤ 512 KB — [`marquee-canvas-state.md`](marquee-canvas-state.md) |
 | `{group}.bitmap` | editor (manual push), Sidekiq (live take) | board | base64 indexed BMP3, history off |
 | `{group}.status` | board | Sidekiq (trigger), editor | `awake` / `sleeping` — [`marquee-status.md`](marquee-status.md) |
-| `{group}.sleep` | editor | board, Sidekiq (fallback sweep) | the sleep window — [`marquee-sleep.md`](marquee-sleep.md) |
+| `{group}.sleep` | editor | board | the sleep window — [`marquee-sleep.md`](marquee-sleep.md) |
 | the user's own feeds | sensors, anything | Sidekiq, editor | the readings widgets are bound to |
 
 ## Architecture
@@ -95,11 +96,25 @@ Wake → publish `awake` → fetch `{group}.bitmap` (`/data/last`) → draw → 
    2. the value contains `sleeping` (string compare);
    3. one query: does one of the feed's groups also hold a `canvas-state` feed?
 
-   On a match: `MarqueeLiveTakeWorker.perform_in(5.seconds, feed.id, group.id)` — the
-   editor's `LIVE_SETTLE_MS`.
-2. **Guards.** One take per group (`sidekiq-unique-jobs`, `lock: :until_executed`, as
-   the timer workers already use). At least 30s since the last take
-   (`LIVE_MIN_GAP_MS`). Skip a group whose `{group}.bitmap` was never pushed.
+   On a match, the take is scheduled **shortly before the board wakes**, not when it
+   falls asleep: `Marquee::LiveTakeWorker.perform_at(run_at, group.id, reported_at)`,
+   where
+
+   - the window is the report's `sleep_time` (the firmware always sends it), else 5 min;
+   - `run_at` is the report's `created_at` plus 90% of the window — a lead of 10% of
+     the window (6s for a 1 min window, 6 min for an hour) for Sidekiq's scheduling
+     lag, the render, a retry, and the board's timer running fast;
+   - timed from the report, not from when IO processed it, so a report that queued in
+     io-node does not push the take past the wake;
+   - never sooner than 5s after the report is processed (`SETTLE`, the editor's
+     `LIVE_SETTLE_MS`), so the editor's read of what the board just drew is not
+     replaced under it.
+2. **Guards.** One queued take per group and report (`sidekiq-unique-jobs`,
+   `lock: :until_executed`, as the timer workers already use; the report time is part
+   of the job's args). A take whose board has reported since (`{group}.status` newer than
+   the report it was queued for) is `:superseded` — the board woke early and its newer
+   report scheduled its own take. At least 30s since the last take (`LIVE_MIN_GAP_MS`).
+   Skip a group whose `{group}.bitmap` was never pushed.
 3. **Plan.** Ask the renderer what the scene reads (`{ op: "plan" }`). Cached per group,
    keyed on `canvas-state`'s `last_value_at`, so it is recomputed only when the design
    changes. An empty plan with no date & time element means nothing can change: stop.
@@ -116,22 +131,25 @@ Wake → publish `awake` → fetch `{group}.bitmap` (`/data/last`) → draw → 
    `publishing_key` falls back to `groups.first`, which need not be the topic the board
    subscribes to.
 
-Why `sleeping` and not a timer: the report means the alarm is armed, so the whole
-window is free and nothing races the board's fetch, and every board's cycle is its own
-(the sleep interval plus a panel refresh of anywhere from seconds to minutes). A fixed
-schedule would land mid-refresh and buy a second redraw. It also costs nothing for a
-board that is off: no report, no take. Rendering on every bound-feed update is not
-needed either — the board only fetches on wake, so one take per sleep already shows the
-newest reading the panel could show.
+Why `sleeping` and not a timer: the report means the alarm is armed for `sleep_time`,
+so the server knows when the board will next fetch, the window is free, and nothing races
+the board's fetch. Every board's cycle is its own (the sleep interval plus a panel refresh
+of anywhere from seconds to minutes); a fixed schedule would land mid-refresh and buy a
+second redraw. It also costs nothing for a board that is off: no report, no take.
+Rendering on every bound-feed update is not needed either — the board only fetches on
+wake, so one take per sleep is enough.
 
-### Fallback sweep
+Why just before the wake and not right after the report: a take at the start of the
+window is shown at its end, so the board draws data as old as the window — an hour, on
+an hourly deep sleep, and a date & time element an hour behind. Taking at 90% of the
+window bounds that to the lead. The browser's live take (`device.js`) still takes on the
+report; the server deliberately diverges.
 
-Boards that never report status (older firmware) get a scheduled take instead.
-`rake marquee:sweep`, added to `io-rails/config/schedule.rb` beside the other
-`every 1.minute` tasks, enqueues a take for any Marquee group with no recent status
-report whose sleep interval (`{group}.sleep`, or a default) has passed since its last
-take. This is the server's version of the editor's estimated clock. Once all firmware
-reports status, it is a safety net.
+### No fallback sweep
+
+Every board runs firmware that reports status, so the `sleeping` report is the only
+trigger. There is no scheduled take for boards that never report: a board that never
+reports — or is switched off — gets no takes and keeps the last picture pushed to it.
 
 ## Contracts
 
@@ -236,7 +254,7 @@ chart downsampling, dropping unbound series — instead of IO reimplementing it 
 | a bound feed cannot be read | that element keeps its last value; the take continues |
 | Lambda error or timeout | Sidekiq retries once or twice; the board keeps the previous image |
 | picture unchanged | not published (sha) |
-| board never reports status | the fallback sweep covers it |
+| board never reports status | no takes; the board keeps the last pushed picture |
 | bitmap feed disabled | skipped quietly — no Sentry noise |
 
 ## Cost
@@ -268,7 +286,6 @@ that is off or idle costs nothing.
 - `MarqueeLiveTakeWorker`, on the `default` queue (not `actions`, whose base worker sets
   `retry: 0`).
 - The hook in `Feed#add_data`.
-- `rake marquee:sweep` in `config/schedule.rb`.
 
 **io-node:** none. **Firmware:** none.
 

@@ -161,6 +161,11 @@ promotes it next cycle rather than holding it. And the firmware stays subscribed
 image feed while it is up, so publishing on `awake` can land mid-take and buy a second
 panel refresh — up to two minutes of one on a driver with BUSY unwired.
 
+**The server's take is timed differently.** The browser takes on the report, so the board
+draws data as old as its window. IO's live take uses the same `sleeping` trigger but
+schedules the take for 90% of the reported `sleep_time` after the report, just before the
+wake — see [`server-live-take.md`](server-live-take.md).
+
 It will not publish to a display nobody has pushed to, to a canvas with nothing bound, or
 while a drag or a focused inspector field says someone is mid-edit. Failures are said once
 per session and then logged, like the `canvas-state` mirror.
